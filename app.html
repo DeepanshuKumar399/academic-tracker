@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Academic Tracker</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; }
+        .container { max-width: 400px; margin: 0 auto; background: white; min-height: 100vh; position: relative; }
+        .header { background: linear-gradient(135deg, #667eea, #764ba2); color: white; padding: 60px 20px 30px; text-align: center; border-radius: 0 0 30px 30px; }
+        .header h1 { font-size: 28px; font-weight: 700; margin-bottom: 8px; }
+        .header p { opacity: 0.9; font-size: 16px; }
+        .stats { display: flex; justify-content: space-around; margin: 20px 0; }
+        .stat { text-align: center; }
+        .stat-number { font-size: 24px; font-weight: bold; color: white; }
+        .stat-label { font-size: 12px; opacity: 0.8; }
+        .content { padding: 20px; }
+        .add-section { background: #f8f9fa; border-radius: 20px; padding: 20px; margin-bottom: 20px; }
+        .input-group { display: flex; gap: 10px; }
+        input { flex: 1; padding: 15px; border: 2px solid #e9ecef; border-radius: 15px; font-size: 16px; outline: none; }
+        input:focus { border-color: #667eea; }
+        .btn { background: linear-gradient(135deg, #667eea, #764ba2); color: white; border: none; padding: 15px 20px; border-radius: 15px; font-weight: 600; cursor: pointer; }
+        .btn:active { transform: scale(0.98); }
+        .subject-card { background: white; border-radius: 20px; padding: 20px; margin-bottom: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+        .subject-header { display: flex; justify-content: between; align-items: center; margin-bottom: 15px; }
+        .subject-title { font-size: 18px; font-weight: 600; color: #2c3e50; flex: 1; }
+        .delete-btn { background: #ff6b6b; color: white; border: none; padding: 8px 12px; border-radius: 10px; font-size: 12px; }
+        .progress-circle { width: 60px; height: 60px; margin: 15px auto; }
+        .progress-text { text-align: center; margin-bottom: 20px; }
+        .progress-percent { font-size: 24px; font-weight: bold; color: #667eea; }
+        .progress-label { color: #6c757d; font-size: 14px; }
+        .worksheet { display: flex; align-items: center; gap: 15px; padding: 12px; background: #f8f9fa; border-radius: 12px; margin: 8px 0; }
+        .worksheet.completed { opacity: 0.6; }
+        .worksheet.completed .worksheet-title { text-decoration: line-through; }
+        .checkbox { width: 20px; height: 20px; border: 2px solid #667eea; border-radius: 6px; position: relative; cursor: pointer; }
+        .checkbox.checked { background: #667eea; }
+        .checkbox.checked::after { content: '✓'; color: white; position: absolute; top: -2px; left: 2px; font-size: 14px; }
+        .worksheet-title { flex: 1; font-weight: 500; }
+        .add-worksheet { display: flex; gap: 8px; margin-top: 15px; }
+        .add-worksheet input { font-size: 14px; }
+        .add-worksheet .btn { font-size: 14px; padding: 10px 15px; }
+        .status { padding: 15px; margin: 20px; background: #d4edda; color: #155724; border-radius: 15px; text-align: center; font-weight: 600; }
+        .status.error { background: #f8d7da; color: #721c24; }
+        .empty-state { text-align: center; padding: 40px 20px; color: #6c757d; }
+        .empty-icon { font-size: 48px; margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📚 Academic Tracker</h1>
+            <p>Track your progress smartly</p>
+            <div class="stats">
+                <div class="stat">
+                    <div class="stat-number" id="totalSubjects">0</div>
+                    <div class="stat-label">Subjects</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-number" id="totalWorksheets">0</div>
+                    <div class="stat-label">Tasks</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-number" id="completedWorksheets">0</div>
+                    <div class="stat-label">Done</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="content">
+            <div class="status" id="status">Loading...</div>
+            
+            <div class="add-section">
+                <div class="input-group">
+                    <input type="text" id="subjectName" placeholder="Add new subject">
+                    <button class="btn" onclick="addSubject()">Add</button>
+                </div>
+            </div>
+            
+            <div id="subjects"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:5000/api';
+        
+        function updateStats(subjects) {
+            const totalSubjects = subjects.length;
+            const totalWorksheets = subjects.reduce((sum, subject) => sum + subject.worksheets.length, 0);
+            const completedWorksheets = subjects.reduce((sum, subject) => 
+                sum + subject.worksheets.filter(ws => ws.checked).length, 0);
+            
+            document.getElementById('totalSubjects').textContent = totalSubjects;
+            document.getElementById('totalWorksheets').textContent = totalWorksheets;
+            document.getElementById('completedWorksheets').textContent = completedWorksheets;
+        }
+        
+        async function loadSubjects() {
+            try {
+                const response = await fetch(`${API_URL}/subjects`);
+                const subjects = await response.json();
+                displaySubjects(subjects);
+                updateStats(subjects);
+                document.getElementById('status').textContent = '✅ Connected';
+            } catch (error) {
+                document.getElementById('status').textContent = '❌ Offline';
+                document.getElementById('status').className = 'status error';
+            }
+        }
+        
+        function createProgressCircle(percentage) {
+            const radius = 25;
+            const circumference = 2 * Math.PI * radius;
+            const strokeDasharray = circumference;
+            const strokeDashoffset = circumference - (percentage / 100) * circumference;
+            
+            return `
+                <svg class="progress-circle" viewBox="0 0 60 60">
+                    <circle cx="30" cy="30" r="25" fill="none" stroke="#e9ecef" stroke-width="4"></circle>
+                    <circle cx="30" cy="30" r="25" fill="none" stroke="#667eea" stroke-width="4" 
+                            stroke-linecap="round" stroke-dasharray="${strokeDasharray}" 
+                            stroke-dashoffset="${strokeDashoffset}" transform="rotate(-90 30 30)"></circle>
+                </svg>
+            `;
+        }
+        
+        function displaySubjects(subjects) {
+            const container = document.getElementById('subjects');
+            if (subjects.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">📖</div>
+                        <p>No subjects yet<br>Add your first subject above</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = subjects.map(subject => {
+                const completed = subject.worksheets.filter(ws => ws.checked).length;
+                const total = subject.worksheets.length;
+                const progress = total > 0 ? Math.round((completed / total) * 100) : 0;
+                
+                return `
+                    <div class="subject-card">
+                        <div class="subject-header">
+                            <div class="subject-title">${subject.name}</div>
+                            <button class="delete-btn" onclick="deleteSubject('${subject._id}')">Delete</button>
+                        </div>
+                        
+                        ${createProgressCircle(progress)}
+                        
+                        <div class="progress-text">
+                            <div class="progress-percent">${progress}%</div>
+                            <div class="progress-label">${completed}/${total} completed</div>
+                        </div>
+                        
+                        ${subject.worksheets.map(ws => `
+                            <div class="worksheet ${ws.checked ? 'completed' : ''}">
+                                <div class="checkbox ${ws.checked ? 'checked' : ''}" 
+                                     onclick="updateWorksheet('${subject._id}', '${ws._id}', ${!ws.checked})"></div>
+                                <div class="worksheet-title">${ws.title}</div>
+                            </div>
+                        `).join('')}
+                        
+                        <div class="add-worksheet">
+                            <input type="text" id="worksheet-${subject._id}" placeholder="Add task">
+                            <button class="btn" onclick="addWorksheet('${subject._id}')">Add</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        async function addSubject() {
+            const name = document.getElementById('subjectName').value.trim();
+            if (!name) return;
+            
+            await fetch(`${API_URL}/subjects`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name })
+            });
+            
+            document.getElementById('subjectName').value = '';
+            loadSubjects();
+        }
+        
+        async function deleteSubject(subjectId) {
+            if (!confirm('Delete this subject?')) return;
+            await fetch(`${API_URL}/subjects/${subjectId}`, { method: 'DELETE' });
+            loadSubjects();
+        }
+        
+        async function addWorksheet(subjectId) {
+            const title = document.getElementById(`worksheet-${subjectId}`).value.trim();
+            if (!title) return;
+            
+            await fetch(`${API_URL}/subjects/${subjectId}/worksheets`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title })
+            });
+            
+            document.getElementById(`worksheet-${subjectId}`).value = '';
+            loadSubjects();
+        }
+        
+        async function updateWorksheet(subjectId, worksheetId, checked) {
+            await fetch(`${API_URL}/subjects/${subjectId}/worksheets/${worksheetId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ checked })
+            });
+            loadSubjects();
+        }
+        
+        loadSubjects();
+        
+        document.getElementById('subjectName').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') addSubject();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+{
+  "name": "academic-tracker",
+  "version": "1.0.0",
+  "description": "A beautiful web application to track academic progress across subjects and worksheets",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "node app.js"
+  },
+  "keywords": [
+    "academic",
+    "tracker",
+    "education",
+    "student",
+    "progress",
+    "worksheet",
+    "nodejs",
+    "express"
+  ],
+  "author": "Deepanshu",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2"
+  },
+  "engines": {
+    "node": ">=14.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yourusername/academic-tracker.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yourusername/academic-tracker/issues"
+  },
+  "homepage": "https://github.com/yourusername/academic-tracker#readme"
+}

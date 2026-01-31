@@ -1,0 +1,6 @@
+@echo off
+echo Starting Academic Tracker...
+start "Backend" cmd /k "cd /d "%~dp0" && node server.js"
+start "Frontend" cmd /k "cd /d "%~dp0frontend" && npm start"
+echo Both servers starting...
+pause
